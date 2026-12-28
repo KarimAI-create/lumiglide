@@ -26,14 +26,14 @@ def start(extra, log):
 def names(c): return [f["name"] for f in c("get_property", "vf") or []]
 
 # 1. Smoothing on a virtual 120 Hz screen, no window needed.
-log = os.path.join(out, "engine.log"); p, c = start(["--vo=null:fps=120", "--display-fps-override=120"], log)
+log = os.path.join(out, "engine.log"); p, c = start(["--vo=null", "--vo-null-fps=120", "--display-fps-override=120"], log)
 time.sleep(8); g = lambda n: c("get_property", n)
 rate, pos = g("estimated-vf-fps") or 0, g("time-pos") or 0
 check("smoothing filter is running", "vapoursynth" in names(c), names(c)); check("output is about 120 fps", 115 < rate < 125, rate); check("video is playing", pos > 3, pos)
 print("INFO quality used:", [f["params"]["user-data"][:22] for f in g("vf") if f["name"] == "vapoursynth"], "dropped", g("frame-drop-count"))
 c("quit"); p.wait(10)
 text = open(log, encoding="utf-8", errors="replace").read()
-check("no filter errors", "Disabling filter" not in text); [print("  ", l) for l in text.splitlines() if re.search(r"\[(e|f)\]|Error|dlopen", l)][:12]
+check("no filter errors", "Disabling filter" not in text); [print("  ", l) for l in [l for l in text.splitlines() if re.search(r"\[(e|f)\]|Error|dlopen", l)][:12]]
 
 # 2. The real window: panel and timeline respond to one click.
 try:
@@ -47,5 +47,8 @@ try:
     t0 = g("time-pos"); c("mouse", int(W * 0.4), int(H - 10)); time.sleep(0.5); click(W * 0.55, H - 18 * k)
     check("one click on the timeline jumps", abs((g("time-pos") or 0) - t0) > 2, (t0, g("time-pos")))
     c("quit"); p.wait(10)
-except Exception as x: check("window test", False, repr(x))
+except (Exception, SystemExit) as x: check("window test", False, repr(x))
+if fails:
+    for n in os.listdir(out):
+        if n.endswith(".log"): print("----", n); print("\n".join(open(os.path.join(out, n), errors="replace").read().splitlines()[-60:]))
 sys.exit(1 if fails else 0)
