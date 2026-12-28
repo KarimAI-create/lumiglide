@@ -2,11 +2,13 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "README.md", "licenses/**"]
   workflow_dispatch:
     inputs:
       release: { description: "Version to publish, such as v1.1 (empty = only build)", required: false }
+      mac: { description: "Include the Mac apps", type: boolean, default: false }
 permissions: { contents: read }
-concurrency: { group: build, cancel-in-progress: true }
+concurrency: { group: "build-${{ github.event_name }}", cancel-in-progress: true }
 jobs:
   windows:
     runs-on: windows-2022
@@ -18,6 +20,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/*, compression-level: 0, if-no-files-found: error }
   mac:
+    if: github.event_name == 'push' || inputs.mac
     strategy:
       fail-fast: false
       matrix: { os: [macos-15, macos-15-intel] }
@@ -33,9 +36,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "test-${{ matrix.os }}", path: test-output/*, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.os }}", path: dist/*, compression-level: 0, if-no-files-found: error }
+        with: { name: "app-${{ matrix.os }}", path: dist/*, compression-level: 0, if-no-files-found: error }
   release:
-    if: inputs.release != ''
+    if: always() && inputs.release != '' && needs.windows.result == 'success' && (needs.mac.result == 'success' || !inputs.mac)
     needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -44,7 +47,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: files }
       - run: |
-          mkdir out; mv files/windows/* files/macos-15/* files/macos-15-intel/* out/
+          mkdir out; mv files/windows/* out/; for d in files/app-*; do [ -d "$d" ] && mv "$d"/* out/; done
           (cd out; sha256sum * > SHA256SUMS.txt)
-          gh release create "$TAG" out/* --title "Lumiglide $TAG" --notes-file docs/RELEASE.md --target "$GITHUB_SHA"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Lumiglide $TAG" --notes "" --draft --target "$GITHUB_SHA"
+          gh release upload "$TAG" out/* --clobber
+          gh release edit "$TAG" --notes-file docs/RELEASE.md --draft=false --latest
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release }}" }
