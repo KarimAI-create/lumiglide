@@ -1,0 +1,14 @@
+Lumiglide is free software under the GNU GPL, version 2 or later. 
+It is an independent project, not connected with any other motion-smoothing product.
+
+Bundled components, unmodified:
+  mpv (20261210 build, git afd386480c) and FFmpeg, GPL. Source: https://github.com/mpv-player/mpv  Build: https://github.com/shinchiro/mpv-winbuild-cmake
+  VapourSynth R83, LGPL 2.1 or later. Source: https://github.com/vapoursynth/vapoursynth
+  MVTools for VapourSynth v29, GPL 2. Source: https://github.com/dubhater/vapoursynth-mvtools
+  VapourSynth-RIFE-ncnn-Vulkan r9_mod_v33 and RIFE models, MIT. Source: https://github.com/styler00dollar/VapourSynth-RIFE-ncnn-Vulkan
+  Python 3.13.11, PSF licence. Source: https://www.python.org
+  yt-dlp 2026.12.12, Unlicense; its EXE bundles GPLv3+ parts. Source: https://github.com/yt-dlp/yt-dlp
+  Microsoft Visual C++ runtime files, under Microsoft's redistribution terms.
+
+The Mac app uses instead: mpv v0.42.0 (https://github.com/mpv-player/mpv/releases), Python 3.13.18 from
+https://github.com/astral-sh/python-build-standalone, and the Mac builds of the other parts. It has no Microsoft files.
