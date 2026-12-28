@@ -10,7 +10,9 @@ function Get-Part($url, $sha, $name) {
   if ($h -ne $sha) { throw "Hash mismatch for ${name}: $h" }
   "ok $name" | Out-Host; $f
 }
-function Expand-Part($f, $to) { $null = New-Item -ItemType Directory -Force $to; & $tar -xf $f -C $to; if ($LASTEXITCODE) { throw "Could not unpack $f" } }
+# Older Windows versions cannot unpack 7z files with tar, so prefer 7-Zip when it is there.
+$7z = "$env:ProgramFiles\7-Zip\7z.exe"
+function Expand-Part($f, $to) { $null = New-Item -ItemType Directory -Force $to; if ((Test-Path $7z) -and $f -like '*.7z') { & $7z x $f "-o$to" -y | Out-Null } else { & $tar -xf $f -C $to }; if ($LASTEXITCODE) { throw "Could not unpack $f" } }
 function Get-Wheel($pkg, $ver, $match) {
   $u = (Invoke-RestMethod "https://pypi.org/pypi/$pkg/$ver/json").urls | Where-Object { $_.filename -match $match } | Select-Object -First 1
   Get-Part $u.url $u.digests.sha256 $u.filename
