@@ -4,22 +4,23 @@ A free, open-source video player that makes video play at 60 or 120 fps in real 
 
 Most films and shows have 24 to 30 frames a second. Lumiglide works out how things move between those frames and draws new ones, so motion looks smooth.
 
-![Lumiglide on Windows](docs/windows.png)
-
 ## Download
 
-Get the newest version from [Releases](../../releases/latest).
-
-| System | File |
+| Your computer | Download |
 |---|---|
-| Windows 10 or 11, 64-bit | `Lumiglide-Windows-Setup.exe`, or `Lumiglide-Windows-Portable.zip` to run without installing |
-| Mac with Apple Silicon, macOS 15 or later | `Lumiglide-Mac-Apple-Silicon.dmg` |
-| Mac with Intel, macOS 15 or later | `Lumiglide-Mac-Intel.dmg` |
+| **Windows 10 or 11** (easiest) | [Lumiglide-Windows-Setup.exe](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Windows-Setup.exe) |
+| **Windows, no install** (unzip and run `Lumiglide.exe`) | [Lumiglide-Windows-Portable.zip](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Windows-Portable.zip) |
+| **Mac with M1 or newer** (macOS 15 or later) | [Lumiglide-Mac-Apple-Silicon.dmg](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Mac-Apple-Silicon.dmg) |
+| **Mac with Intel** (macOS 15 or later) | [Lumiglide-Mac-Intel.dmg](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Mac-Intel.dmg) |
+
+All versions are on the [Releases page](https://github.com/KarimAI-create/lumiglide/releases/latest).
 
 The apps are not signed with a paid certificate, so your system warns you the first time:
 
-- **Windows:** choose *More info*, then *Run anyway*.
-- **Mac:** open it once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+- **Windows** shows a blue warning: click *More info*, then *Run anyway*.
+- **Mac** blocks it once: try to open it, then go to *System Settings > Privacy & Security* and click *Open Anyway*.
+
+![Lumiglide on Windows](docs/windows.png)
 
 ## Features
 
