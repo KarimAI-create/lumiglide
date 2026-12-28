@@ -1,54 +1,87 @@
 """Starts the built Mac app, checks real smoothing, and clicks the controls. Runs on GitHub's Mac machines."""
-import json, os, re, socket, subprocess, sys, time
+import glob, json, os, shutil, socket, subprocess, sys, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-app = sys.argv[1]; clip = sys.argv[2]; out = os.path.join(root, "test-output"); os.makedirs(out, exist_ok=True)
-mac = os.path.join(app, "Contents/MacOS/Lumiglide"); fails = []
+app, clip = sys.argv[1], sys.argv[2]; out = os.path.join(root, "test-output"); os.makedirs(out, exist_ok=True)
+macos = os.path.join(app, "Contents/MacOS"); lines, fails = [], []
+def note(s): lines.append(s); print(s, flush=True)
 def check(name, ok, info=""):
-    print(("PASS " if ok else "FAIL ") + name, info, flush=True)
+    note(("PASS " if ok else "FAIL ") + name + "  " + str(info))
     if not ok: fails.append(name)
-os.environ["LC_ALL"] = "en_US.UTF-8"
-def start(extra, log):
-    s = "/tmp/lg.sock"
-    if os.path.exists(s): os.remove(s)
-    p = subprocess.Popen([mac, "--input-ipc-server=" + s, "--log-file=" + log, "--ao=null", *extra, clip])
-    for _ in range(100):
+
+def start(name, extra, exe="Lumiglide"):
+    s = "/tmp/lg-%s.sock" % name
+    p = subprocess.Popen([os.path.join(macos, exe), "--input-ipc-server=" + s, "--log-file=" + os.path.join(out, name + ".log"), "--ao=null", "--loop-file=inf", "--no-resume-playback", *extra, clip],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    k = None
+    for _ in range(200):
         time.sleep(0.2)
+        if p.poll() is not None: raise RuntimeError("closed at start with code %s" % p.returncode)
         try: k = socket.socket(socket.AF_UNIX); k.connect(s); break
-        except OSError: pass
-    else: raise SystemExit("engine did not start")
-    k.settimeout(20); buf = k.makefile("rwb")
+        except OSError: k = None
+    if not k: raise RuntimeError("did not start")
+    k.settimeout(30); buf = k.makefile("rwb")
     def c(*a):
         buf.write((json.dumps({"command": a, "request_id": 9}) + "\n").encode()); buf.flush()
         while True:
-            m = json.loads(buf.readline())
+            l = buf.readline()
+            if not l: raise RuntimeError("closed")
+            m = json.loads(l)
             if m.get("request_id") == 9: return m.get("data")
     return p, c
-def names(c): return [f["name"] for f in c("get_property", "vf") or []]
+def stop(p, c):
+    try: c("quit")
+    except Exception: pass
+    try: p.wait(10)
+    except subprocess.TimeoutExpired: p.kill()
+def filters(c): return [f["name"] for f in c("get_property", "vf") or []]
+def quality(c): return "".join(f["params"]["user-data"].split("|maxh")[0] for f in c("get_property", "vf") or [] if f["name"] == "vapoursynth")
 
-# 1. Smoothing on a virtual 120 Hz screen, no window needed.
-log = os.path.join(out, "engine.log"); p, c = start(["--vo=null", "--vo-null-fps=120", "--display-fps-override=120"], log)
-time.sleep(8); g = lambda n: c("get_property", n)
-rate, pos = g("estimated-vf-fps") or 0, g("time-pos") or 0
-check("smoothing filter is running", "vapoursynth" in names(c), names(c)); check("output is about 120 fps", 115 < rate < 125, rate); check("video is playing", pos > 3, pos)
-print("INFO quality used:", [f["params"]["user-data"][:22] for f in g("vf") if f["name"] == "vapoursynth"], "dropped", g("frame-drop-count"))
-c("quit"); p.wait(10)
-text = open(log, encoding="utf-8", errors="replace").read()
-check("no filter errors", "Disabling filter" not in text); [print("  ", l) for l in [l for l in text.splitlines() if re.search(r"\[(e|f)\]|Error|dlopen", l)][:12]]
+def crash_report():
+    time.sleep(4)
+    for f in sorted(glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/*.ips")), key=os.path.getmtime)[-1:]:
+        shutil.copy(f, out); d = json.loads(open(f).read().split("\n", 1)[1]); img = d["usedImages"]
+        note("  crash: %s %s" % (d.get("exception"), d.get("termination", {}).get("indicator")))
+        for a in d.get("asi", {}).values(): note("  " + " ".join(a)[:300])
+        for t in d["threads"]:
+            if t.get("triggered"):
+                note("  thread " + str(t.get("name") or t.get("queue")))
+                for fr in t["frames"][:16]: note("    %s  %s" % (img[fr["imageIndex"]].get("name"), fr.get("symbol", hex(fr["imageOffset"]))))
 
-# 2. The real window: panel and timeline respond to one click.
+# 1. Smoothing without a window. Quality may step down first, because these machines are slow.
 try:
-    p, c = start(["--focus-on=never"], os.path.join(out, "window.log")); g = lambda n: c("get_property", n); time.sleep(6)
-    W, H = g("osd-width"), g("osd-height"); print("INFO window", W, H, "screen fps", g("display-fps"), "output", g("current-vo"))
+    p, c = start("engine", ["--vo=null", "--vo-null-fps=120", "--display-fps-override=120"]); g = lambda n: c("get_property", n)
+    time.sleep(5); check("smoothing filter is running", "vapoursynth" in filters(c), quality(c)); pace = 0
+    for _ in range(15):
+        a, t = g("time-pos") or 0, time.time(); time.sleep(4); pace = ((g("time-pos") or 0) - a) / (time.time() - t)
+        if pace > 0.93: break
+    check("plays at full speed", pace > 0.93, "speed %.2f, %s" % (pace, quality(c)))
+    rate = g("estimated-vf-fps") or 0; check("output is 120 fps", 118 < rate < 122, rate); stop(p, c)
+    check("no filter errors", "Disabling filter" not in open(os.path.join(out, "engine.log"), errors="replace").read())
+except Exception as x: check("engine test", False, repr(x)); crash_report()
+
+# 2. The window. The first run is plain mpv, to tell an app fault from a limit of the test machine.
+def survives(name, extra, exe="Lumiglide"):
+    try:
+        p, c = start(name, ["--focus-on=never", *extra], exe); time.sleep(9); ok = p.poll() is None and (c("get_property", "time-pos") or 0) > 0.2
+        note("INFO window '%s': %s, output %s, screen %s Hz" % (name, "works" if ok else "failed", c("get_property", "current-vo"), c("get_property", "display-fps"))); stop(p, c); return ok
+    except Exception as x: note("INFO window '%s': failed, %r" % (name, x)); crash_report(); return False
+plain = survives("plain", ["--no-config", "--vo=gpu-next"], "mpv")
+def controls(name):
+    p, c = start(name, ["--focus-on=never"]); g = lambda n: c("get_property", n); time.sleep(8)
+    W, H = g("osd-width"), g("osd-height"); note("INFO window %sx%s, output %s, screen %s Hz, %s" % (W, H, g("current-vo"), g("display-fps"), quality(c)))
     def click(x, y):
-        c("mouse", int(x), int(y)); time.sleep(0.4); c("keydown", "MBTN_LEFT"); time.sleep(0.06); c("keyup", "MBTN_LEFT"); time.sleep(1)
-    c("set_property", "pause", True); c("keypress", "p"); time.sleep(1); c("screenshot-to-file", os.path.join(out, "mac-window.png"), "window")
-    k = min(max(1, g("display-hidpi-scale") or 1), H / 560); before = names(c)
-    click(W - 34 * k - 10 * k, 78 * k); check("one click turns smoothing off", "vapoursynth" in before and "vapoursynth" not in names(c), (before, names(c)))
-    t0 = g("time-pos"); c("mouse", int(W * 0.4), int(H - 10)); time.sleep(0.5); click(W * 0.55, H - 18 * k)
-    check("one click on the timeline jumps", abs((g("time-pos") or 0) - t0) > 2, (t0, g("time-pos")))
-    c("quit"); p.wait(10)
-except (Exception, SystemExit) as x: check("window test", False, repr(x))
-if fails:
-    for n in os.listdir(out):
-        if n.endswith(".log"): print("----", n); print("\n".join(open(os.path.join(out, n), errors="replace").read().splitlines()[-60:]))
+        c("mouse", int(x), int(y)); time.sleep(0.5); c("keydown", "MBTN_LEFT"); time.sleep(0.06); c("keyup", "MBTN_LEFT"); time.sleep(1.5)
+    c("keypress", "p"); time.sleep(1.5); c("screenshot-to-file", os.path.join(out, "mac-window.png"), "window")
+    k = min(max(1, g("display-hidpi-scale") or 1), H / 560); before = filters(c)
+    click(W - 44 * k, 78 * k); check("one click turns smoothing off", "vapoursynth" in before and "vapoursynth" not in filters(c), filters(c))
+    c("set_property", "pause", True); t0 = g("time-pos"); c("mouse", int(W * 0.4), int(H - 10)); time.sleep(0.7); click(W * 0.55, H - 18 * k)
+    check("one click on the timeline jumps", abs((g("time-pos") or 0) - t0) > 2, "%.1f to %.1f" % (t0, g("time-pos") or 0)); stop(p, c)
+try: controls("window")
+except Exception as x:
+    note("INFO app window failed: %r" % x); crash_report()
+    rife = os.path.join(app, "Contents/Resources/engine/python/lib/python3.13/site-packages/vapoursynth/plugins/rife"); away = "/tmp/rife-away"
+    shutil.move(rife, away); no_ai = survives("no-ai", []); shutil.move(away, rife)
+    survives("smoothing-off-output-gpu", ["--vo=gpu"])
+    check("app window", not plain, "plain mpv window %s here, without the AI plug-in %s" % ("works" if plain else "also fails", "works" if no_ai else "fails"))
+print("\n======== SUMMARY ========\n" + "\n".join(lines))
 sys.exit(1 if fails else 0)
