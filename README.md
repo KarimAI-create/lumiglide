@@ -10,15 +10,13 @@ Most films and shows have 24 to 30 frames a second. Lumiglide works out how thin
 |---|---|
 | **Windows 10 or 11** (easiest) | [Lumiglide-Windows-Setup.exe](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Windows-Setup.exe) |
 | **Windows, no install** (unzip and run `Lumiglide.exe`) | [Lumiglide-Windows-Portable.zip](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Windows-Portable.zip) |
-| **Mac with M1 or newer** (macOS 15 or later) | [Lumiglide-Mac-Apple-Silicon.dmg](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Mac-Apple-Silicon.dmg) |
-| **Mac with Intel** (macOS 15 or later) | [Lumiglide-Mac-Intel.dmg](https://github.com/KarimAI-create/lumiglide/releases/latest/download/Lumiglide-Mac-Intel.dmg) |
+| **Mac** | Coming soon, still being tested |
 
 All versions are on the [Releases page](https://github.com/KarimAI-create/lumiglide/releases/latest).
 
 The apps are not signed with a paid certificate, so your system warns you the first time:
 
 - **Windows** shows a blue warning: click *More info*, then *Run anyway*.
-- **Mac** blocks it once: try to open it, then go to *System Settings > Privacy & Security* and click *Open Anyway*.
 
 ![Lumiglide on Windows](docs/windows.png)
 
