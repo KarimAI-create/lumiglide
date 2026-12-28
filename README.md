@@ -1,8 +1,12 @@
 # Lumiglide
 
-A free, open-source video player that makes video play at 60 or 120 fps in real time. For Windows and Mac.
+A free, open-source video player that makes video play at 60 or 120 fps in real time. For Windows, with a Mac version in testing.
 
 Most films and shows have 24 to 30 frames a second. Lumiglide works out how things move between those frames and draws new ones, so motion looks smooth.
+
+[![Watch the Lumiglide before and after video on YouTube](docs/video.png)](https://youtu.be/GbKosPAouLY)
+
+**[Watch the 2-minute video on YouTube](https://youtu.be/GbKosPAouLY)**
 
 ## Download
 
