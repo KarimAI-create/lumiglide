@@ -6,6 +6,7 @@ on:
     inputs:
       release: { description: "Version to publish, such as v1.1 (empty = only build)", required: false }
 permissions: { contents: read }
+concurrency: { group: build, cancel-in-progress: true }
 jobs:
   windows:
     runs-on: windows-2022
@@ -26,8 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash mac/build.sh
         env: { GITHUB_TOKEN: "${{ github.token }}" }
-      - run: which ffmpeg || brew install -q ffmpeg
-      - run: ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=24 -f lavfi -i sine -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac clip.mp4
+      - run: build/Lumiglide.app/Contents/MacOS/mpv --no-config --msg-level=all=error "av://lavfi:testsrc2=s=1280x720:r=24" --length=60 --o=clip.mp4 --ovc=libx264 --ovcopts=preset=ultrafast --vf=format=yuv420p
       - run: python3 mac/test.py "$PWD/build/Lumiglide.app" "$PWD/clip.mp4"
       - if: always()
         uses: actions/upload-artifact@v4
